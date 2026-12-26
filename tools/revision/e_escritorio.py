@@ -571,7 +571,7 @@ def _respaldar():
             os.environ["USERPROFILE"] = original_home
         destino = home / "Documents" / "respaldos"
         assert r == f"Respaldo listo en {destino}.", r
-        bundles = list(destino.glob("axiom2-*.bundle"))
+        bundles = list(destino.glob("axiom-*.bundle"))
         assert bundles and subprocess.run(["git", "bundle", "verify", str(bundles[0])], capture_output=True).returncode == 0, "bundle inválido"
         assert (destino / ".env").read_text() == "CLAVE=secreta" and (destino / "ajustes.yaml").exists()
         log = subprocess.run(["git", "log", "--oneline"], cwd=raiz, capture_output=True, text=True).stdout

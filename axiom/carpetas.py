@@ -9,7 +9,7 @@
       Respaldos\\              respaldos de AXIOM (código, claves y ajustes)
       Encargos\\               donde AXIOM abre sesiones nuevas de Claude Code («abre Claude Code», /nueva)
 
-Lo interno del programa (configuración, memoria, caché de voz, registros) sigue en axiom2\\data y axiom2\\logs.
+Lo interno del programa (configuración, memoria, caché de voz, registros) sigue en axiom\\data y axiom\\logs.
 Al arrancar, lo que AXIOM guardaba antes en otros lados (Imágenes\\Capturas, data\\camara…) se mueve aquí."""
 import shutil
 import time
@@ -99,7 +99,7 @@ def _antes() -> list[tuple[Path, str, str]]:
             (PROGRAMA / "data" / "camara", "camara-*.jpg", "camara"),
             (PROGRAMA / "data" / "reuniones", "*", "reuniones"),
             (casa / "Downloads" / "Telegram AXIOM", "*", "telegram_recibidos"),
-            (casa / "Documents" / "respaldos", "axiom2-*.bundle", "respaldos"),
+            (casa / "Documents" / "respaldos", "axiom-*.bundle", "respaldos"),
             (casa / "Documents" / "respaldos", ".env", "respaldos"),
             (casa / "Documents" / "respaldos", "ajustes.yaml", "respaldos")]
 

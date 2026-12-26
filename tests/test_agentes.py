@@ -220,14 +220,14 @@ class _Claude:
         self.escrito = []
 
     def elegir(self, cual=""):
-        return SimpleNamespace(id="s1", nombre="axiom2")
+        return SimpleNamespace(id="s1", nombre="axiom")
 
     def texto_termino(self, s, largo):
         return f"✅ Claude Code terminó · {s.nombre}\n{s.respuesta}"
 
     def escribir(self, texto, cual="", via="axiom"):
         self.escrito.append((texto, cual, via))
-        return "Listo, se lo escribí a Claude Code en axiom2."
+        return "Listo, se lo escribí a Claude Code en axiom."
 
     def pantalla(self, cual=""):
         return "> 12 tests passed"
@@ -249,7 +249,7 @@ def test_dueto_codigo_invitados_y_espejo():
         d.unir(9, "Intruso", d.codigo)  # ya ni con el código bueno
     assert "Entraste" in d.unir(7, "Ana", d.codigo.lower())
     d.observar("termino", SimpleNamespace(id="otra", respuesta="x"))  # otra sesión: nada
-    d.observar("termino", SimpleNamespace(id="s1", nombre="axiom2", respuesta="listo, clave AIzaSyA1234567890abcdefghijklmnopqrstuv"))
+    d.observar("termino", SimpleNamespace(id="s1", nombre="axiom", respuesta="listo, clave AIzaSyA1234567890abcdefghijklmnopqrstuv"))
     assert len(avisos) == 1 and avisos[0][0] == 7 and "AIza" not in avisos[0][1]
     assert Dueto.pedido_a_claude("@claude corre los tests") == "corre los tests"
     assert Dueto.pedido_a_claude("/claude@AxiomBot hola") == "hola" and Dueto.pedido_a_claude("hola") is None

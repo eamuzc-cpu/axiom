@@ -313,7 +313,7 @@ En `skills/hermes/<categoría>/`. AXIOM las usa solo cuando tu pedido calza con 
 
 ## 3. Plugins de Hermes (107)
 
-Se instalan copiando su carpeta a `axiom2/plugins_hermes/` y reiniciando AXIOM (corren dentro de AXIOM: instala solo los que leíste). Solo los **generales** corren en AXIOM; los demás tipos dependen del interior de Hermes (plataformas de chat, memoria, proveedores de modelos…) y AXIOM los rechaza con aviso.
+Se instalan copiando su carpeta a `axiom/plugins_hermes/` y reiniciando AXIOM (corren dentro de AXIOM: instala solo los que leíste). Solo los **generales** corren en AXIOM; los demás tipos dependen del interior de Hermes (plataformas de chat, memoria, proveedores de modelos…) y AXIOM los rechaza con aviso.
 
 | Plugin | Carpeta | Tipo | ¿En AXIOM? | Qué hace |
 |---|---|---|---|---|

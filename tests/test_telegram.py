@@ -241,14 +241,14 @@ class _ClaudeFalso:
 
     def escribir(self, texto, cual="", via="axiom", enter=True):
         self.llamadas.append(("escribir", texto, cual, via))
-        return "Listo, se lo escribí a Claude Code en axiom2."
+        return "Listo, se lo escribí a Claude Code en axiom."
 
     def teclas(self, nombres, cual=""):
         self.llamadas.append(("teclas", nombres, cual))
-        return "Tecla enter en axiom2."
+        return "Tecla enter en axiom."
 
     def estado_claude_code(self, sesion=""):
-        return "1. ⏳ axiom2 · trabajando 2 min"
+        return "1. ⏳ axiom · trabajando 2 min"
 
     def pantalla(self, cual="", lineas=30):
         raise ValueError("No hay ninguna sesión de Claude Code abierta en una terminal.")
@@ -285,7 +285,7 @@ def test_los_comandos_de_claude(tmp_path, monkeypatch):
     _correr(puerta, puerta._cmd_ver(_update(m), SimpleNamespace(args=[])))
     _correr(puerta, puerta._cmd_tecla(_update(m), SimpleNamespace(args=["esc"])))
     assert claude.llamadas == [("escribir", "corre los tests", "", "telegram"), ("teclas", ["esc"], "")]
-    assert m.respuestas[0].startswith("Listo, se lo escribí") and m.respuestas[1].startswith("1. ⏳ axiom2")
+    assert m.respuestas[0].startswith("Listo, se lo escribí") and m.respuestas[1].startswith("1. ⏳ axiom")
     assert m.respuestas[2] == "⚠️ No hay ninguna sesión de Claude Code abierta en una terminal."  # el error, como mensaje
 
 

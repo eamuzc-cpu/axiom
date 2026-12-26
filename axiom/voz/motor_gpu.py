@@ -11,7 +11,7 @@ Protocolo: una línea JSON por pedido en stdin, una línea JSON por respuesta en
 Medido 2026-10-30 (RTX 5060 Ti): Kokoro 0,15-0,23 s por frase y 0,67 GB; Qwen con faster-qwen3-tts RTF 0,35-0,38
 (1,2 s por frase típica; carga 11 s + 19 s capturando los CUDA graphs) y 2,8 GB. El qwen-tts oficial daba RTF 2,6-3,5.
 
-Recrear el venv (desde axiom2):
+Recrear el venv (desde axiom):
   uv venv .venv-voz --python 3.12
   uv pip install --python .venv-voz\\Scripts\\python.exe torch==2.11.0 torchaudio==2.11.0 --index-url https://download.pytorch.org/whl/cu128
   uv pip install --python .venv-voz\\Scripts\\python.exe faster-qwen3-tts kokoro "transformers==5.15.1"

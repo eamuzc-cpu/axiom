@@ -591,7 +591,7 @@ def respaldar() -> str:
     git("add", "-A")
     git("commit", "-m", f"respaldo {datetime.now():%Y-%m-%d %H:%M}")
     destino = carpetas.carpeta("respaldos")
-    git("bundle", "create", str(destino / f"axiom2-{datetime.now():%Y%m%d}.bundle"), "--all")
+    git("bundle", "create", str(destino / f"axiom-{datetime.now():%Y%m%d}.bundle"), "--all")
     for f in (RAIZ / ".env", RAIZ / "config" / "ajustes.yaml"):
         if f.exists():
             shutil.copy2(f, destino / f.name)

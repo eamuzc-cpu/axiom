@@ -37,20 +37,20 @@ def test_solo_se_borra_lo_vencido_de_enviados_y_camara(carpetas_de_prueba):
 def test_migrar_mueve_solo_lo_de_axiom(tmp_path, monkeypatch):
     viejas_capturas, viejos_respaldos = tmp_path / "Pictures" / "Capturas", tmp_path / "Documents" / "respaldos"
     for carpeta, nombres in ((viejas_capturas, ("captura-1.png", "captura-2.png", "vacaciones.jpg")),
-                             (viejos_respaldos, ("axiom2-20261015.bundle", ".env", "otra cosa.docx"))):
+                             (viejos_respaldos, ("axiom-20261015.bundle", ".env", "otra cosa.docx"))):
         carpeta.mkdir(parents=True)
         for nombre in nombres:
             (carpeta / nombre).write_text(nombre, encoding="utf-8")
     (carpetas.carpeta("capturas") / "captura-1.png").write_text("ya estaba", encoding="utf-8")
     monkeypatch.setattr(carpetas, "_antes", lambda: [(viejas_capturas, "captura-*.png", "capturas"),
-                                                     (viejos_respaldos, "axiom2-*.bundle", "respaldos"),
+                                                     (viejos_respaldos, "axiom-*.bundle", "respaldos"),
                                                      (viejos_respaldos, ".env", "respaldos")])
     movido = carpetas.migrar()
     assert len(movido) == 3
     assert sorted(p.name for p in carpetas.carpeta("capturas").iterdir()) == ["captura-1 (2).png", "captura-1.png",
                                                                                "captura-2.png"]  # nada se pisa
     assert (viejas_capturas / "vacaciones.jpg").exists() and (viejos_respaldos / "otra cosa.docx").exists()  # lo tuyo
-    assert sorted(p.name for p in carpetas.carpeta("respaldos").iterdir()) == [".env", "axiom2-20261015.bundle"]
+    assert sorted(p.name for p in carpetas.carpeta("respaldos").iterdir()) == [".env", "axiom-20261015.bundle"]
     assert carpetas.migrar() == []  # la segunda vez no hay nada que mover
 
 

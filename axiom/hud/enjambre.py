@@ -1,6 +1,5 @@
 """Motor del orbe de partículas: cientos de puntos de luz que forman la esfera. Numpy puro, sin Qt
-(se prueba con tests); el Orbe solo lo dibuja. Propuesta y prototipo aprobados:
-https://claude.ai/artifact/YEGr4XDJEPfixJozSu4Vrv
+(se prueba con tests); el Orbe solo lo dibuja.
 
 Cada cuadro, tres pasos:
   1. dónde debería estar cada partícula: su lugar en la esfera (espiral de Fibonacci), girando

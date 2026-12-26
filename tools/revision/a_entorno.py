@@ -208,7 +208,7 @@ def _git():
 @prueba(A, "respaldo en Documentos\\respaldos es verificable")
 def _respaldo():
     carpeta = Path.home() / "Documents" / "respaldos"
-    bundles = sorted(carpeta.glob("axiom2-*.bundle"))
+    bundles = sorted(carpeta.glob("axiom-*.bundle"))
     assert bundles, f"no hay bundle en {carpeta}"
     r = _correr(["git", "bundle", "verify", str(bundles[-1])])
     assert r.returncode == 0, (r.stdout + r.stderr)[:200]

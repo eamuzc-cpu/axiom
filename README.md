@@ -1,8 +1,71 @@
-# AXIOM 2
+<div align="center">
 
-Asistente de escritorio por voz. Aplaudes dos veces, hablas, y responde con
-el cerebro que elijas: Qwen local (llama.cpp), Gemini o Claude.
-La app para Android está en el repositorio [`axiom-android`](https://github.com/eamuzc-cpu/axiom-android).
+<img src="docs/axiom-orbe.webp" alt="El orbe de AXIOM: escucha, piensa, responde y pide permiso" width="860">
+
+# AXIOM
+
+**Tu asistente de escritorio para Windows, en español. Aplaude dos veces, habla, y lo hace.**
+
+![Windows](https://img.shields.io/badge/Windows-10_y_11-60A5FA?style=flat-square)
+![Python](https://img.shields.io/badge/Python-3.12-5EEAD4?style=flat-square)
+![Cerebros](https://img.shields.io/badge/cerebros-local_·_Gemini_·_Claude-F0956A?style=flat-square)
+[![Licencia](https://img.shields.io/badge/licencia-MIT-FBBF24?style=flat-square)](LICENSE)
+
+[Video en HD](docs/axiom-orbe.mp4) · [Instalar](#instalar) · [Uso diario](#uso-diario) · [Todas las funciones](FUNCIONES_AXIOM.md) · [AXIOM para Android](https://github.com/eamuzc-cpu/axiom-android)
+
+</div>
+
+## Qué hace por ti
+
+| | |
+|---|---|
+| 🎙️ **Te escucha** | Aplausos, la palabra «AXIOM», un atajo o el chat. La voz se transcribe en tu PC. |
+| 🧠 **Piensa con el cerebro que elijas** | Un modelo local, Gemini o Claude. Se cambia hablando: «usa Claude». |
+| 🖥️ **Maneja Windows** | Abre apps, mueve ventanas, controla la música, busca archivos y hace clics. |
+| 📬 **Se ocupa de lo cotidiano** | Correo, calendario, noticias, recordatorios, rutinas y tus notas de Obsidian. |
+| 🎨 **Crea** | Imágenes, videos y música con ComfyUI, en tu propia tarjeta gráfica. |
+| 🛡️ **Pregunta antes** | Lo riesgoso (borrar, enviar, instalar) espera tu «sí». |
+
+<div align="center">
+<img src="docs/chat-pc.png" alt="Chat de AXIOM: pantalla de inicio, una acción que espera confirmación y la ventana del clima" width="860">
+<br><sub>El chat, una acción esperando tu permiso y la ventana del clima. Conversación y datos de ejemplo.</sub>
+</div>
+
+## Cómo funciona
+
+```mermaid
+flowchart LR
+    V["🎙️ Voz, chat o Telegram"] --> T["Transcripción<br>en tu PC"]
+    T --> C["🧠 Cerebro<br>local · Gemini · Claude"]
+    C --> S{"🛡️ Centinela"}
+    S -->|seguro| H["Herramientas de Windows"]
+    S -->|riesgoso| P["Te pregunta"]
+    P -->|sí| H
+    H --> R["🔊 Te responde"]
+```
+
+## Instalar
+
+Necesitas Windows 10 u 11 y [uv](https://docs.astral.sh/uv/). Una tarjeta NVIDIA acelera la voz y los modelos locales.
+
+```powershell
+git clone https://github.com/eamuzc-cpu/axiom
+cd axiom
+uv venv --python 3.12 .venv
+uv pip install --python .venv\Scripts\python.exe -r requirements.txt
+copy .env.example .env   # y completa las claves que uses
+.venv\Scripts\python -m axiom --doctor
+```
+
+El doctor te dice qué falta. Después abre `Iniciar_AXIOM.bat`. Las rutas de los modelos locales están en
+`config/axiom.yaml`: cámbialas por las tuyas.
+
+## También en tu teléfono
+
+<div align="center">
+<a href="https://github.com/eamuzc-cpu/axiom-android"><img src="docs/android.png" alt="AXIOM para Android: el orbe, escuchando, escribiendo un pedido y en tema claro" width="860"></a>
+<br><sub><a href="https://github.com/eamuzc-cpu/axiom-android">AXIOM para Android</a>, en pruebas. Todavía no se sincroniza con el PC.</sub>
+</div>
 
 ## Uso diario
 
@@ -127,15 +190,6 @@ Lo que cambias en Configuración queda en `config/ajustes.yaml` y manda sobre `c
 ```powershell
 .venv\Scripts\python -m pytest -q                                
 .venv\Scripts\python -m axiom --cerebro local --una "¿qué hora es?"  # un pedido sin voz
-```
-
-## Instalación desde cero (otro PC)
-
-```powershell
-uv venv --python 3.12 .venv
-uv pip install --python .venv\Scripts\python.exe -r requirements.txt
-copy .env.example .env   # y completa las claves
-.venv\Scripts\python -m axiom --doctor
 ```
 
 ## Licencia
