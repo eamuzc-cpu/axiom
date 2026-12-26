@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Panel de AXIOM</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='none' stroke='%2367E8F9' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%2360A5FA'/%3E%3C/svg%3E">
+<style>
+/* Panel de AXIOM. Mismo lenguaje que el HUD (axiom/hud/estilo.py): el color dice QUIÉN piensa (verde local, azul
+   Gemini, coral Claude) y el anillo del orbe dice QUÉ pasa (cian trabajando, ámbar esperándote, rojo error, gris en
+   espera). Lo único que se mueve solo es el orbe. Sin nada de internet: tipografías de Windows. */
+:root {
+  --noche: #0E1015;
+  --capa: #141821;
+  --capa-alta: #1B202B;
+  --linea: rgba(255, 255, 255, .07);
+  --linea-fuerte: rgba(255, 255, 255, .14);
+  --texto: #E9EDF3;
+  --texto-2: #9AA3B2;
+  --texto-3: #69717F;
+  --escucha: #67E8F9;
+  --local: #34D399;
+  --gemini: #60A5FA;
+  --claude: #F0956A;
+  --alerta: #FBBF24;
+  --error: #F87171;
+  --pausa: #6B7280;
+  --cerebro: var(--gemini);
+  --f-texto: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --f-cifra: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif;
+  --f-codigo: "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { background: var(--noche); }
+body { margin: 0; color: var(--texto); font: 14px/1.5 var(--f-texto); min-height: 100vh; }
+.marco { max-width: 1280px; margin: 0 auto; padding: 20px 16px 32px; }
+
+/* ---------- cabecera: el orbe y lo que está pasando ---------- */
+.cabeza {
+  position: relative; overflow: hidden; display: grid; grid-template-columns: auto 1fr auto; gap: 8px 26px;
+  align-items: center; padding: 22px 28px 22px 18px; border-radius: 22px; background: var(--capa);
+  border: 1px solid var(--linea);
+}
+.cabeza::before { /* la luz del orbe sobre el panel: toma el color del cerebro activo */
+  content: ""; position: absolute; left: -120px; top: -160px; width: 520px; height: 520px; pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--cerebro) 20%, transparent), transparent 62%);
+  transition: background .8s ease;
+}
+.orbe { position: relative; width: 148px; height: 148px; }
+.orbe canvas { width: 100%; height: 100%; display: block; }
+.marca { position: relative; font-weight: 600; letter-spacing: .16em; font-size: 12.5px; color: var(--texto-2); }
+.frase { position: relative; margin: 2px 0 6px; font: 600 34px/1.1 var(--f-cifra); letter-spacing: .005em; }
+.pedido { position: relative; margin: 0; color: var(--texto-2); max-width: 70ch; overflow-wrap: anywhere; }
+.chips { position: relative; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px 4px 10px; border-radius: 999px;
+  background: rgba(255, 255, 255, .04); border: 1px solid var(--linea); color: var(--texto-2); font-size: 12.5px;
+}
+.punto { width: 7px; height: 7px; border-radius: 50%; background: var(--pausa); flex: none; }
+.reloj { position: relative; align-self: start; text-align: right; color: var(--texto-3); font: 13px/1.4 var(--f-cifra); }
+.reloj b { display: block; color: var(--texto-2); font-weight: 500; font-size: 22px; font-variant-numeric: tabular-nums; }
+
+/* ---------- zonas ---------- */
+.rejilla { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.zona { background: var(--capa); border: 1px solid var(--linea); border-radius: 16px; padding: 18px 20px; min-width: 0; }
+.z-tiempos { grid-column: span 7; display: flex; flex-direction: column; }
+.z-pc { grid-column: span 5; }
+.z-encargos { grid-column: span 12; }
+.z-acciones { grid-column: span 7; }
+.z-lado { grid-column: span 5; display: flex; flex-direction: column; gap: 16px; }
+h2 { margin: 0 0 14px; font: 600 15px/1.3 var(--f-texto); display: flex; justify-content: space-between; gap: 12px;
+     align-items: baseline; }
+h2 small { font-weight: 400; font-size: 12.5px; color: var(--texto-3); text-align: right; }
+.vacio { color: var(--texto-3); margin: 0; }
+.vacio q { color: var(--texto-2); }
+
+/* tiempos */
+.lecturas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 16px; margin-bottom: 18px; }
+.lectura { border-left: 2px solid var(--linea-fuerte); padding-left: 12px; }
+.lectura b { display: block; font: 500 30px/1.1 var(--f-cifra); font-variant-numeric: tabular-nums; }
+.lectura b small { font-size: 14px; color: var(--texto-2); margin-left: 3px; font-weight: 400; }
+.lectura span { color: var(--texto-2); font-size: 12.5px; }
+.grafico { flex: 1; min-height: 150px; position: relative; }  /* crece hasta igualar la altura de «Salud del PC» */
+.grafico svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.grafico .vacio { position: static; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; color: var(--texto-3); font-size: 12px; }
+.leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+/* PC: medidores de segmentos, como un instrumento */
+.medidor { display: grid; grid-template-columns: 58px minmax(0, 1fr) 72px; gap: 12px; align-items: center; margin: 9px 0; }
+.medidor .nombre { color: var(--texto-2); }
+.medidor .valor { text-align: right; font: 500 17px var(--f-cifra); font-variant-numeric: tabular-nums; }
+.medidor .valor small { color: var(--texto-3); font-size: 12px; margin-left: 2px; }
+.segmentos { display: grid; grid-template-columns: repeat(28, minmax(0, 1fr)); gap: 3px; height: 13px; }
+.segmentos i { border-radius: 2px; background: rgba(255, 255, 255, .06); }
+.curva { margin: 6px 0 4px; }
+.curva svg { width: 100%; height: 44px; display: block; }
+.curva p { margin: 2px 0 0; color: var(--texto-3); font-size: 12px; }
+.discos { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--linea); }
+.disco-pie { grid-column: 2 / -1; margin: -6px 0 4px; color: var(--texto-3); font-size: 12px; }
+.memoria { color: var(--texto-3); font-size: 12.5px; margin: 10px 0 0; }
+.alerta-pc { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(251, 191, 36, .07);
+             border-left: 3px solid var(--alerta); }
+.alerta-pc p { margin: 0; }
+.alerta-pc p + p { color: var(--texto-2); font-size: 13px; margin-top: 2px; }
+
+/* encargos: la pista de pasos */
+.encargo { padding: 14px 0; border-top: 1px solid var(--linea); }
+.encargo:first-of-type { border-top: 0; padding-top: 2px; }
+.encargo-cab { display: flex; justify-content: space-between; gap: 14px; align-items: baseline; }
+.objetivo { font-weight: 600; overflow-wrap: anywhere; }
+.insignia { flex: none; font-size: 12px; padding: 1px 10px; border-radius: 999px; border: 1px solid currentColor;
+            white-space: nowrap; }
+.pista { display: flex; align-items: center; margin: 14px 2px 10px; }
+.nodo { flex: none; width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--linea-fuerte); background: var(--capa); }
+.nodo.hecho { background: var(--escucha); border-color: var(--escucha); }
+.nodo.en_curso { border-color: var(--escucha); box-shadow: 0 0 0 5px rgba(103, 232, 249, .14); }
+.nodo.actual-pausado { border-color: var(--alerta); box-shadow: 0 0 0 5px rgba(251, 191, 36, .14); }
+.nodo.fallo { background: var(--error); border-color: var(--error); }
+.nodo.saltado { border-style: dashed; }
+.tramo { flex: 1; height: 2px; min-width: 10px; background: var(--linea-fuerte); }
+.tramo.hecho { background: var(--escucha); }
+.paso { margin: 0; color: var(--texto-2); font-size: 13px; overflow-wrap: anywhere; }
+.paso b { color: var(--texto); font-weight: 600; font-family: var(--f-cifra); }
+.motivo { margin: 4px 0 0; color: var(--alerta); font-size: 13px; }
+
+/* lo que hizo: registro de acciones */
+.registro { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.registro li { display: grid; grid-template-columns: 64px minmax(0, 1fr) 104px 96px; gap: 2px 12px; align-items: center;
+               padding: 8px 0; border-top: 1px solid var(--linea); }
+.registro li:first-child { border-top: 0; }
+.registro time { color: var(--texto-3); font: 12.5px var(--f-cifra); font-variant-numeric: tabular-nums; }
+.registro code { font: 12.5px var(--f-codigo); color: var(--texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.estado { display: inline-flex; align-items: center; gap: 7px; color: var(--texto-2); }
+.duracion { display: flex; align-items: center; gap: 8px; justify-content: flex-end; color: var(--texto-3); white-space: nowrap;
+            font: 12.5px var(--f-cifra); font-variant-numeric: tabular-nums; }
+.duracion i { display: block; height: 4px; border-radius: 2px; background: var(--linea-fuerte); }
+.resultado { grid-column: 2 / -1; color: var(--texto-3); font-size: 12.5px; white-space: nowrap; overflow: hidden;
+             text-overflow: ellipsis; }
+
+/* listas del costado */
+.lista { list-style: none; margin: 0; padding: 0; }
+.lista li { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-top: 1px solid var(--linea); }
+.lista li:first-child { border-top: 0; padding-top: 0; }
+.lista .punto { margin-top: 7px; }
+.lista p { margin: 0; overflow-wrap: anywhere; }
+.lista p + p { color: var(--texto-3); font-size: 12.5px; }
+.lista time { color: var(--texto-3); font-family: var(--f-cifra); margin-right: 6px; }
+
+.pie { margin: 22px 4px 0; color: var(--texto-3); font-size: 12.5px; }
+.sin-conexion .frase { color: var(--texto-2); }
+
+@media (max-width: 980px) {
+  .z-tiempos, .z-pc, .z-acciones, .z-lado { grid-column: span 12; }
+  .cabeza { grid-template-columns: auto 1fr; }
+  .reloj { grid-column: 1 / -1; text-align: left; }
+  .reloj b { display: inline; margin-right: 8px; }
+}
+@media (max-width: 600px) {
+  .marco { padding: 12px 12px 24px; }
+  .cabeza { grid-template-columns: 1fr; padding: 18px; }
+  .orbe { width: 104px; height: 104px; }
+  .frase { font-size: 27px; }
+  .lecturas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+  .registro li { grid-template-columns: 56px minmax(0, 1fr) 76px; }
+  .registro .duracion { display: none; }
+  .zona { padding: 16px; }
+  h2 { flex-direction: column; gap: 2px; }
+  h2 small { text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) { .cabeza::before { transition: none; } }
+</style>
+</head>
+<body>
+<main class="marco">
+  <header class="cabeza" id="cabeza">
+    <div class="orbe"><canvas id="orbe" aria-hidden="true"></canvas></div>
+    <div>
+      <div class="marca">AXIOM</div>
+      <h1 class="frase" id="frase" aria-live="polite">Conectando…</h1>
+      <p class="pedido" id="pedido">Buscando a AXIOM en este PC.</p>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="reloj"><b id="hora">--:--:--</b><span id="refresco">se actualiza cada 5 s</span></div>
+  </header>
+
+  <div class="rejilla">
+    <section class="zona z-tiempos" aria-labelledby="t-tiempos">
+      <h2 id="t-tiempos">Tiempos de respuesta <small id="tiempos-nota"></small></h2>
+      <div class="lecturas" id="lecturas"></div>
+      <div class="grafico" id="grafico"></div>
+      <div class="leyenda" id="leyenda"></div>
+    </section>
+
+    <section class="zona z-pc" aria-labelledby="t-pc">
+      <h2 id="t-pc">Salud del PC <small id="pc-nota"></small></h2>
+      <div id="pc"></div>
+    </section>
+
+    <section class="zona z-encargos" aria-labelledby="t-encargos">
+      <h2 id="t-encargos">Encargos <small>tareas de varios pasos, verificadas una por una</small></h2>
+      <div id="encargos"></div>
+    </section>
+
+    <section class="zona z-acciones" aria-labelledby="t-acciones">
+      <h2 id="t-acciones">Lo que hizo <small id="acciones-nota"></small></h2>
+      <ul class="registro" id="acciones"></ul>
+    </section>
+
+    <div class="z-lado">
+      <section class="zona" aria-labelledby="t-claude">
+        <h2 id="t-claude">Claude Code y laboratorio</h2>
+        <ul class="lista" id="claude"></ul>
+      </section>
+      <section class="zona" aria-labelledby="t-rutinas">
+        <h2 id="t-rutinas">Rutinas</h2>
+        <ul class="lista" id="rutinas"></ul>
+      </section>
+      <section class="zona" aria-labelledby="t-avisos">
+        <h2 id="t-avisos">Avisos</h2>
+        <ul class="lista" id="avisos"></ul>
+      </section>
+    </div>
+  </div>
+  <p class="pie">Solo lectura: para hacer algo, pídeselo a AXIOM por voz, en el chat o por Telegram.</p>
+</main>
+
+<script>
+"use strict";
+const COLOR = { local: "#34D399", gemini: "#60A5FA", claude: "#F0956A", escucha: "#67E8F9", alerta: "#FBBF24",
+                error: "#F87171", pausa: "#6B7280", texto2: "#9AA3B2" };
+const CEREBRO = { local: "el modelo local", gemini: "Gemini", claude: "Claude" };
+const ORIGEN = { local: "en el PC", telegram: "por Telegram", rutina: "por una rutina", encargo: "en un encargo",
+                 "encargo-remoto": "en un encargo", programado: "por una tarea programada" };
+const ESTADO_ENCARGO = { en_curso: ["en curso", COLOR.escucha], pausado: ["pausado", COLOR.alerta],
+                         terminado: ["terminado", COLOR.local], cancelado: ["cancelado", COLOR.pausa] };
+const ESTADO_ACCION = { ok: ["bien", COLOR.local], error: ["con error", COLOR.error], denegado: ["sin permiso", COLOR.alerta] };
+const reducir = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = (v, d = 1) => v == null ? "—" : Number(v).toLocaleString("es-CL", { maximumFractionDigits: d });
+const punto = c => `<span class="punto" style="background:${c}"></span>`;
+
+/* ---------- el orbe: partículas en una esfera, como en el HUD ---------- */
+const orbe = { color: COLOR.gemini, anillo: COLOR.pausa, prisa: false };
+const lienzo = $("orbe"), ctx = lienzo.getContext("2d");
+const PARTICULAS = 190;  // esfera de Fibonacci: repartidas parejo, como en hud/enjambre.py
+const puntos = Array.from({ length: PARTICULAS }, (_, i) => {
+  const y = 1 - 2 * (i + 0.5) / PARTICULAS, r = Math.sqrt(1 - y * y), t = i * 2.399963;
+  return [Math.cos(t) * r, y, Math.sin(t) * r];
+});
+function ajustarLienzo() {
+  const dpr = window.devicePixelRatio || 1, lado = lienzo.clientWidth;
+  lienzo.width = lado * dpr; lienzo.height = lado * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+function conAlfa(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+}
+let giro = 0, antes = performance.now();
+function dibujarOrbe(ahora = performance.now()) {
+  const dt = Math.min(64, ahora - antes); antes = ahora;
+  giro += (orbe.prisa ? 0.95 : 0.22) * dt / 1000;
+  const lado = lienzo.clientWidth, c = lado / 2, R = lado * 0.37;
+  ctx.clearRect(0, 0, lado, lado);
+  const luz = ctx.createRadialGradient(c, c, 0, c, c, R * 1.55);
+  luz.addColorStop(0, conAlfa(orbe.color, 0.30)); luz.addColorStop(1, conAlfa(orbe.color, 0));
+  ctx.fillStyle = luz; ctx.beginPath(); ctx.arc(c, c, R * 1.55, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = 2;  // el anillo: qué está pasando
+  ctx.strokeStyle = conAlfa(orbe.anillo, 0.28); ctx.beginPath(); ctx.arc(c, c, lado * 0.46, 0, Math.PI * 2); ctx.stroke();
+  const inicio = orbe.prisa ? giro * 2.2 : -Math.PI / 2;
+  ctx.strokeStyle = orbe.anillo; ctx.beginPath();
+  ctx.arc(c, c, lado * 0.46, inicio, inicio + (orbe.prisa ? Math.PI * 0.6 : Math.PI * 2)); ctx.stroke();
+  const cy = Math.cos(giro), sy = Math.sin(giro), inclina = 0.38, ci = Math.cos(inclina), si = Math.sin(inclina);
+  ctx.globalCompositeOperation = "lighter";
+  for (const [x0, y0, z0] of puntos) {
+    const x = x0 * cy + z0 * sy, z1 = -x0 * sy + z0 * cy;
+    const y = y0 * ci - z1 * si, z = y0 * si + z1 * ci;
+    const cerca = (z + 1) / 2, escala = 1 / (1.55 - z * 0.45);
+    ctx.globalAlpha = 0.18 + 0.82 * cerca;
+    ctx.fillStyle = orbe.color;
+    ctx.beginPath(); ctx.arc(c + x * R * escala, c + y * R * escala, 0.6 + 1.7 * cerca, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+  if (!reducir) requestAnimationFrame(dibujarOrbe);
+}
+
+/* ---------- cabecera ---------- */
+function pintarCabeza(d) {
+  const e = d.estado || {}, encargos = Array.isArray(d.encargos) ? d.encargos : [];
+  const acciones = d.acciones || [], ultima = acciones[acciones.length - 1];
+  orbe.color = COLOR[e.cerebro] || COLOR.gemini;
+  document.documentElement.style.setProperty("--cerebro", orbe.color);
+  const cerebro = CEREBRO[e.cerebro] || e.cerebro || "AXIOM";
+  const pausado = encargos.find(x => x.estado === "pausado");
+  if (e.actual) {
+    orbe.anillo = COLOR.escucha; orbe.prisa = true;
+    $("frase").textContent = `Pensando con ${cerebro}`;
+    $("pedido").textContent = `«${e.actual.texto}», pedido ${ORIGEN[e.actual.origen] || e.actual.origen}, hace ${e.actual.segundos} s.`;
+  } else {
+    orbe.prisa = false;
+    orbe.anillo = pausado ? COLOR.alerta : ultima && ultima.estado === "error" ? COLOR.error : COLOR.pausa;
+    $("frase").textContent = pausado ? "Un encargo espera tu decisión" : "En espera";
+    $("pedido").textContent = pausado ? `«${pausado.objetivo}»: ${pausado.motivo || "pausado"}.`
+      : `Listo para responder con ${cerebro}${e.modelo ? ` (${e.modelo})` : ""}.`;
+  }
+  const permisos = { automatico: ["Permisos automáticos", COLOR.error], consulta: ["Pregunta antes de actuar", COLOR.alerta],
+                     restringido: ["Permisos restringidos", COLOR.pausa] }[e.permisos] || ["Permisos", COLOR.pausa];
+  $("chips").innerHTML = [
+    permisos,
+    [e.telegram ? "Telegram conectado" : "Telegram desconectado", e.telegram ? COLOR.local : COLOR.pausa],
+    [e.centinela ? "Modo centinela activo" : "Modo centinela apagado", e.centinela ? COLOR.escucha : COLOR.pausa],
+  ].map(([t, c]) => `<span class="chip">${punto(c)}${esc(t)}</span>`).join("");
+  $("hora").textContent = d.hora || "--:--:--";
+  $("refresco").textContent = "se actualiza cada 5 s";
+}
+
+/* ---------- tiempos de respuesta ---------- */
+function pintarTiempos(d) {
+  const m = d.metricas || {};
+  $("lecturas").innerHTML = [
+    [m.primera_palabra_s, "s", "Primera palabra"], [m.respuesta_s, "s", "Respuesta completa"],
+    [m.orden_rapida_s, "s", "Órdenes rápidas"], [m.transcribir_ms, "ms", "Transcribir tu voz"],
+  ].map(([v, u, t]) => `<div class="lectura"><b>${num(v, u === "ms" ? 0 : 1)}${v == null ? "" : `<small>${u}</small>`}</b>`
+    + `<span>${t}</span></div>`).join("");
+  const r = (d.respuestas || []).filter(x => x.segundos != null);
+  $("tiempos-nota").textContent = r.length ? `medianas de las últimas ${r.length} respuestas` : "";
+  if (!r.length) {
+    $("grafico").innerHTML = `<p class="vacio">Aparecen cuando AXIOM responda algo.</p>`;
+    $("leyenda").innerHTML = ""; return;
+  }
+  // A la medida real del recuadro (sin estirar): las letras quedan nítidas y el gráfico llena el espacio.
+  const caja = $("grafico"), ancho = Math.max(280, caja.clientWidth), alto = Math.max(150, caja.clientHeight);
+  const izq = 34, base = alto - 20;
+  const max = Math.max(2, ...r.map(x => x.segundos)), paso = max > 12 ? 5 : max > 5 ? 2 : 1;
+  const tope = Math.ceil(max / paso) * paso, y = v => base - (v / tope) * (base - 6);
+  const hueco = (ancho - izq) / Math.max(r.length, 12), barra = Math.min(34, Math.max(6, hueco * 0.58));
+  const cadaEtiqueta = Math.max(1, Math.ceil(46 / hueco));  // una hora cada ~46 px
+  let svg = "";
+  for (let v = 0; v <= tope; v += paso) {
+    svg += `<line x1="${izq}" x2="${ancho}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,${v ? .06 : .14})"/>`
+      + `<text x="${izq - 8}" y="${y(v) + 4}" fill="#69717F" font-size="11" text-anchor="end" font-family="Bahnschrift, sans-serif">${v} s</text>`;
+  }
+  r.forEach((x, i) => {
+    const color = x.rapido ? COLOR.escucha : COLOR[x.cerebro] || COLOR.texto2, cx = izq + hueco * i + (hueco - barra) / 2;
+    const titulo = `${x.hora} · ${x.rapido ? "orden rápida" : CEREBRO[x.cerebro] || x.cerebro}: ${num(x.segundos)} s`
+      + (x.primera != null ? `, primera palabra a los ${num(x.primera)} s` : "");
+    svg += `<g><title>${esc(titulo)}</title>`
+      + `<rect x="${cx}" y="${y(x.segundos)}" width="${barra}" height="${Math.max(2, base - y(x.segundos))}" rx="3" fill="${color}" opacity=".32"/>`;
+    const intenso = x.primera != null ? x.primera : x.rapido ? x.segundos : null;
+    if (intenso != null) {
+      svg += `<rect x="${cx}" y="${y(intenso)}" width="${barra}" height="${Math.max(2, base - y(intenso))}" rx="3" fill="${color}"/>`;
+    }
+    if (i % cadaEtiqueta === 0) {
+      svg += `<text x="${cx + barra / 2}" y="${alto - 3}" fill="#69717F" font-size="11" text-anchor="middle" `
+        + `font-family="Bahnschrift, sans-serif">${esc((x.hora || "").slice(0, 5))}</text>`;
+    }
+    svg += `</g>`;
+  });
+  caja.innerHTML = `<svg viewBox="0 0 ${ancho} ${alto}" role="img" aria-label="Duración de las últimas respuestas">${svg}</svg>`;
+  const usados = [...new Set(r.map(x => x.rapido ? "rapido" : x.cerebro))];
+  $("leyenda").innerHTML = usados.map(k => k === "rapido"
+    ? `<span><i style="background:${COLOR.escucha}"></i>Orden rápida</span>`
+    : `<span><i style="background:${COLOR[k] || COLOR.texto2}"></i>${esc(CEREBRO[k] || k)}</span>`).join("")
+    + `<span>Tramo intenso: hasta la primera palabra; tenue: hasta terminar</span>`;
+}
+
+/* ---------- salud del PC ---------- */
+const colorCarga = (v, medio, alto) => v >= alto ? COLOR.error : v >= medio ? COLOR.alerta : COLOR.local;
+function segmentos(fraccion, color) {
+  const n = 28, llenos = Math.round(Math.max(0, Math.min(1, fraccion)) * n);
+  return `<div class="segmentos" aria-hidden="true">${Array.from({ length: n }, (_, i) =>
+    `<i${i < llenos ? ` style="background:${color}"` : ""}></i>`).join("")}</div>`;
+}
+function medidor(nombre, fraccion, color, valor, unidad) {
+  return `<div class="medidor" role="meter" aria-label="${esc(nombre)}" aria-valuenow="${esc(valor)}">`
+    + `<span class="nombre">${esc(nombre)}</span>${segmentos(fraccion, color)}`
+    + `<span class="valor">${valor}<small>${unidad}</small></span></div>`;
+}
+function curva(series) {
+  const largo = Math.max(...series.map(s => s.datos.length));
+  if (largo < 2) return "";
+  const ancho = 300, alto = 44, x = i => i / (largo - 1) * ancho, y = v => alto - 2 - (v / 100) * (alto - 4);
+  const lineas = series.map(s => `<polyline fill="none" stroke="${s.color}" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke" `
+    + `points="${s.datos.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>`).join("");
+  return `<div class="curva"><svg viewBox="0 0 ${ancho} ${alto}" preserveAspectRatio="none" role="img" `
+    + `aria-label="CPU y RAM en la última hora">${lineas}</svg>`
+    + `<p><span style="color:${COLOR.escucha}">CPU</span> y <span style="color:${COLOR.gemini}">RAM</span> en la última hora</p></div>`;
+}
+function pintarPC(d) {
+  const pc = d.pc;
+  if (!pc || typeof pc !== "object") { $("pc").innerHTML = `<p class="vacio">${esc(pc || "Sin mediciones todavía.")}</p>`; return; }
+  $("pc-nota").textContent = pc.horas ? `historial de ${num(pc.horas)} h` : "una medición por minuto";
+  let html = medidor("CPU", pc.cpu / 100, colorCarga(pc.cpu, 70, 90), num(pc.cpu, 0), "%")
+    + medidor("RAM", pc.ram / 100, colorCarga(pc.ram, 75, 90), num(pc.ram, 0), "%");
+  if (pc.gpu_temp != null) {
+    html += medidor("GPU", (pc.gpu_temp - 25) / 70, colorCarga(pc.gpu_temp, 72, 84), num(pc.gpu_temp, 0), "°C");
+  }
+  html += curva([{ datos: pc.serie_cpu || [], color: COLOR.escucha }, { datos: pc.serie_ram || [], color: COLOR.gemini }]);
+  if ((pc.discos || []).length) {
+    html += `<div class="discos">` + pc.discos.map(dk => {
+      const usado = dk.total ? 1 - dk.libre / dk.total : 0;
+      return medidor(dk.unidad, usado, colorCarga(usado * 100, 80, 92), num(usado * 100, 0), "%")
+        + `<div class="medidor"><span></span><p class="disco-pie">${num(dk.libre, 0)} GB libres de ${num(dk.total, 0)} GB</p></div>`;
+    }).join("") + `</div>`;
+  }
+  if ((pc.top || []).length) {
+    html += `<p class="memoria">Lo que más memoria usa: ${pc.top.map(([n, gb]) => `${esc(n)} ${num(gb)} GB`).join(", ")}.</p>`;
+  }
+  html += (pc.alertas || []).map(a => `<div class="alerta-pc"><p>${esc(a.texto)}</p>`
+    + (a.sugerencia ? `<p>Sugerencia: ${esc(a.sugerencia)}.</p>` : "") + `</div>`).join("");
+  $("pc").innerHTML = html;
+}
+
+/* ---------- encargos ---------- */
+function pintarEncargos(d) {
+  const lista = d.encargos;
+  if (typeof lista === "string" && lista) { $("encargos").innerHTML = `<p>${esc(lista)}</p>`; return; }
+  if (!Array.isArray(lista) || !lista.length) {
+    $("encargos").innerHTML = `<p class="vacio">Sin encargos. Pídele algo de varios pasos, por ejemplo `
+      + `<q>encárgate de revisar mis descargas y mandarme un resumen</q>.</p>`;
+    return;
+  }
+  $("encargos").innerHTML = lista.map(e => {
+    const [nombre, color] = ESTADO_ENCARGO[e.estado] || [e.estado, COLOR.pausa];
+    const pista = e.pasos.map((p, i) => {
+      let clase = p.estado;
+      if (e.estado === "pausado" && i === e.actual && p.estado !== "fallo") clase = "actual-pausado";
+      const nodo = `<span class="nodo ${clase}" title="${esc(`Paso ${i + 1}: ${p.hacer}`)}"></span>`;
+      return (i ? `<span class="tramo ${e.pasos[i - 1].estado === "hecho" ? "hecho" : ""}"></span>` : "") + nodo;
+    }).join("");
+    const indice = Math.min(e.actual, e.pasos.length - 1), paso = e.pasos[indice];
+    const texto = e.estado === "terminado"
+      ? (e.pasos.length === 1 ? "Su único paso quedó hecho y verificado." : `Los ${e.pasos.length} pasos quedaron hechos y verificados.`)
+      : paso ? `<b>Paso ${indice + 1} de ${e.pasos.length}</b> ${esc(paso.hacer)}` : "";
+    return `<article class="encargo"><div class="encargo-cab"><span class="objetivo">${esc(e.objetivo)}</span>`
+      + `<span class="insignia" style="color:${color}">${esc(nombre)}</span></div>`
+      + `<div class="pista" role="img" aria-label="${esc(`${e.pasos.filter(p => p.estado === "hecho").length} de ${e.pasos.length} pasos hechos`)}">${pista}</div>`
+      + `<p class="paso">${texto}</p>`
+      + (e.estado === "pausado" && e.motivo ? `<p class="motivo">${esc(e.motivo)}</p>` : "") + `</article>`;
+  }).join("");
+}
+
+/* ---------- lo que hizo ---------- */
+function pintarAcciones(d) {
+  const a = (d.acciones || []).slice().reverse(), m = d.metricas || {};
+  $("acciones-nota").textContent = a.length
+    ? `${m.acciones_ok ?? 0} bien, ${m.acciones_error ?? 0} con error, ${m.acciones_denegadas ?? 0} sin permiso` : "";
+  if (!a.length) { $("acciones").innerHTML = `<li><p class="vacio">Todavía no hay acciones en esta sesión.</p></li>`; return; }
+  const max = Math.max(1000, ...a.map(x => x.ms || 0));
+  $("acciones").innerHTML = a.map(x => {
+    const [nombre, color] = ESTADO_ACCION[x.estado] || [x.estado || "—", COLOR.pausa];
+    const ancho = x.ms ? Math.max(3, Math.round(Math.log10(1 + x.ms) / Math.log10(1 + max) * 44)) : 0;
+    const duracion = x.ms == null ? "" : x.ms >= 1000 ? `${num(x.ms / 1000)} s` : `${x.ms} ms`;
+    return `<li title="${esc(`#${x.id} · ${ORIGEN[x.origen] || x.origen || ""}`)}">`
+      + `<time>${esc(x.hora)}</time><code>${esc(x.nombre)}</code>`
+      + `<span class="estado">${punto(color)}${esc(nombre)}</span>`
+      + `<span class="duracion"><i style="width:${ancho}px"></i>${duracion}</span>`
+      + (x.resultado ? `<span class="resultado">${esc(x.resultado)}</span>` : "") + `</li>`;
+  }).join("");
+}
+
+/* ---------- costado ---------- */
+function filas(items, vacio) {
+  return items.length ? items.join("") : `<li><span></span><p class="vacio">${vacio}</p></li>`;
+}
+function pintarCostado(d) {
+  const sesiones = (Array.isArray(d.claude) ? d.claude : d.claude ? [d.claude] : []).map(t => {
+    const c = /⚠️|❌/.test(t) ? COLOR.alerta : /⏳/.test(t) ? COLOR.escucha : COLOR.pausa;
+    return `<li>${punto(c)}<p>${esc(t.replace(/^[^\wÀ-ÿ]+/u, ""))}</p></li>`;
+  });
+  const labs = (d.labs || []).map(x => {
+    const c = { trabajando: COLOR.escucha, probando: COLOR.escucha, listo: x.pruebas_ok === false ? COLOR.error : COLOR.alerta,
+                integrado: COLOR.local, descartado: COLOR.pausa, error: COLOR.error }[x.estado] || COLOR.pausa;
+    const estado = { trabajando: "Claude trabajando en la copia", probando: "corriendo las pruebas",
+                     listo: x.pruebas_ok === false ? "listo, las pruebas fallaron" : "listo para que lo revises",
+                     integrado: "integrado", descartado: "descartado", error: "con error" }[x.estado] || x.estado;
+    return `<li>${punto(c)}<div><p>Laboratorio ${esc(x.id)}: ${esc(estado)}</p><p>${esc(x.pedido)}${x.stat ? ` (${esc(x.stat)})` : ""}</p></div></li>`;
+  });
+  $("claude").innerHTML = filas([...sesiones, ...labs], "No hay sesiones de Claude Code ni laboratorios abiertos.");
+  const rutinas = Array.isArray(d.rutinas) ? d.rutinas.map(r =>
+    `<li>${punto(r.error ? COLOR.error : r.activa ? COLOR.local : COLOR.pausa)}<div><p>${esc(r.nombre)}${r.activa ? "" : " (borrador)"}</p>`
+    + `<p>${esc(r.cuando)}; se activó ${r.veces} ${r.veces === 1 ? "vez" : "veces"}${r.error ? `. ${esc(r.error)}` : ""}</p></div></li>`)
+    : d.rutinas ? [`<li><span></span><p>${esc(d.rutinas)}</p></li>`] : [];
+  $("rutinas").innerHTML = filas(rutinas, "Sin rutinas. Ejemplo: <q>cuando llegue un PDF a descargas, mándamelo por Telegram</q>.");
+  const avisos = (d.alertas || []).slice().reverse().map(x => {
+    const malo = /falló|error|no pude/i.test(x.texto);
+    return `<li>${punto(malo ? COLOR.error : COLOR.alerta)}<p><time>${esc((x.hora || "").slice(0, 5))}</time>${esc(x.texto)}</p></li>`;
+  });
+  $("avisos").innerHTML = filas(avisos, "Sin avisos.");
+}
+
+/* ---------- ciclo ---------- */
+async function cargar() {
+  try {
+    const r = await fetch("estado.json?token=__TOKEN__", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const d = ultimo = await r.json();
+    $("cabeza").classList.remove("sin-conexion");
+    // «Salud del PC» antes que los tiempos: el gráfico se mide con la altura que le deja esa columna.
+    for (const pintar of [pintarCabeza, pintarPC, pintarTiempos, pintarEncargos, pintarAcciones, pintarCostado]) {
+      try { pintar(d); } catch (e) { console.error(pintar.name, e); }  // una parte rota no apaga las demás
+    }
+  } catch (e) {
+    $("cabeza").classList.add("sin-conexion");
+    orbe.anillo = COLOR.pausa; orbe.prisa = false; orbe.color = COLOR.pausa;
+    $("frase").textContent = "Sin conexión con AXIOM";
+    $("pedido").textContent = "Si cerraste AXIOM, ábrelo de nuevo y vuelve a pedir «abre el panel» (el enlace cambia en cada arranque).";
+    $("refresco").textContent = "reintentando cada 5 s";
+  }
+  if (reducir) dibujarOrbe();
+}
+let ultimo = null;  // lo último que llegó: al cambiar el tamaño de la ventana el gráfico se vuelve a medir
+ajustarLienzo();
+addEventListener("resize", () => { ajustarLienzo(); if (ultimo) pintarTiempos(ultimo); });
+dibujarOrbe();
+cargar();
+setInterval(cargar, 5000);
+</script>
+</body>
+</html>

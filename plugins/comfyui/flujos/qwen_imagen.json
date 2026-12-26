@@ -1,0 +1,100 @@
+{
+ "2": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+   "type": "qwen_image",
+   "device": "default"
+  }
+ },
+ "3": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+  }
+ },
+ "142": {
+  "class_type": "UnetLoaderGGUF",
+  "inputs": {
+   "unet_name": "qwen-image-2.1-UC-Q4_K_M.gguf"
+  }
+ },
+ "144": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "148",
+    0
+   ],
+   "vae": [
+    "3",
+    0
+   ]
+  }
+ },
+ "145": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "text": "Cinematic medium shot of an ancient steampunk alchemist in a mystical laboratory, wearing detailed brass goggles and a dark leather coat, holding a glowing ethereal crystal orb in their hands. Shelves filled with old glass potions, floating golden dust particles, intricate clockwork mechanisms in the background, warm volumetric lighting, photorealistic, highly detailed skin texture, 8k resolution, masterpiece",
+   "clip": [
+    "2",
+    0
+   ]
+  }
+ },
+ "146": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "text": "low quality, bad anatomy, extra digits, missing digits, extra limbs, missing limbs, blurry, low quality, distorted, bad anatomy, deformed hands, extra fingers, missing fingers, fused fingers, bad eyes, watermark, signature, text, oversaturated, flat lighting, cartoon, 3d render",
+   "clip": [
+    "2",
+    0
+   ]
+  }
+ },
+ "147": {
+  "class_type": "EmptyLatentImage",
+  "inputs": {
+   "width": 1024,
+   "height": 1024,
+   "batch_size": 1
+  }
+ },
+ "148": {
+  "class_type": "KSampler",
+  "inputs": {
+   "seed": 291729177016912,
+   "steps": 25,
+   "cfg": 4,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "denoise": 1,
+   "model": [
+    "142",
+    0
+   ],
+   "positive": [
+    "145",
+    0
+   ],
+   "negative": [
+    "146",
+    0
+   ],
+   "latent_image": [
+    "147",
+    0
+   ]
+  }
+ },
+ "149": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "filename_prefix": "axiom/qwen_imagen",
+   "images": [
+    "144",
+    0
+   ]
+  }
+ }
+}

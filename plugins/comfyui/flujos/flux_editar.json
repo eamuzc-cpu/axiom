@@ -1,0 +1,182 @@
+{
+ "1": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "example.png"
+  },
+  "_meta": {
+   "title": "1. IMAGEN ORIGINAL"
+  }
+ },
+ "2": {
+  "class_type": "FluxKontextImageScale",
+  "inputs": {
+   "image": [
+    "1",
+    0
+   ]
+  },
+  "_meta": {
+   "title": "Ajustar a resolucion Kontext"
+  }
+ },
+ "4": {
+  "class_type": "UnetLoaderGGUF",
+  "inputs": {
+   "unet_name": "flux1-kontext-dev-Q4_K_S .gguf"
+  },
+  "_meta": {
+   "title": "FLUX.1 Kontext dev (GGUF Q4_K_S) - DESCARGAR"
+  }
+ },
+ "5": {
+  "class_type": "DualCLIPLoader",
+  "inputs": {
+   "clip_name1": "t5xxl_fp8_e4m3fn.safetensors",
+   "clip_name2": "clip_l.safetensors",
+   "type": "flux",
+   "device": "default"
+  },
+  "_meta": {
+   "title": "T5 + CLIP-L"
+  }
+ },
+ "6": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "ae.safetensors"
+  },
+  "_meta": {
+   "title": "VAE Flux (ae)"
+  }
+ },
+ "7": {
+  "class_type": "VAEEncode",
+  "inputs": {
+   "pixels": [
+    "2",
+    0
+   ],
+   "vae": [
+    "6",
+    0
+   ]
+  },
+  "_meta": {
+   "title": "Codificar imagen"
+  }
+ },
+ "8": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "text": "",
+   "clip": [
+    "5",
+    0
+   ]
+  },
+  "_meta": {
+   "title": "Prompt de camara (viene del control)"
+  }
+ },
+ "9": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "8",
+    0
+   ],
+   "latent": [
+    "7",
+    0
+   ]
+  },
+  "_meta": {
+   "title": "Imagen de referencia"
+  }
+ },
+ "10": {
+  "class_type": "FluxGuidance",
+  "inputs": {
+   "guidance": 2.5,
+   "conditioning": [
+    "9",
+    0
+   ]
+  },
+  "_meta": {
+   "title": "Guidance"
+  }
+ },
+ "11": {
+  "class_type": "ConditioningZeroOut",
+  "inputs": {
+   "conditioning": [
+    "8",
+    0
+   ]
+  },
+  "_meta": {
+   "title": "Negativo (cero)"
+  }
+ },
+ "12": {
+  "class_type": "KSampler",
+  "inputs": {
+   "seed": 0,
+   "steps": 20,
+   "cfg": 1,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "denoise": 1,
+   "model": [
+    "4",
+    0
+   ],
+   "positive": [
+    "10",
+    0
+   ],
+   "negative": [
+    "11",
+    0
+   ],
+   "latent_image": [
+    "7",
+    0
+   ]
+  },
+  "_meta": {
+   "title": "Generador"
+  }
+ },
+ "13": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "12",
+    0
+   ],
+   "vae": [
+    "6",
+    0
+   ]
+  },
+  "_meta": {
+   "title": "Decodificar"
+  }
+ },
+ "15": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "filename_prefix": "axiom/flux_editar",
+   "images": [
+    "13",
+    0
+   ]
+  },
+  "_meta": {
+   "title": "Guardar"
+  }
+ }
+}

@@ -1,0 +1,47 @@
+# Reglas del Centinela para comandos de PowerShell/Bash (herramienta
+# `powershell` de AXIOM y Bash/PowerShell de Claude Code).
+#
+# Cada comando se corta en tramos por ; | & && || y saltos de línea. Cada tramo
+# se compara en este orden: bloquear, preguntar, vigilar, seguro. Gana el
+# nivel más alto entre todos los tramos. Un tramo que no calza con nada =>
+# preguntar (seguro por defecto, no permisivo).
+
+bloquear:
+  - "Format-Volume|Clear-Disk|Initialize-Disk|diskpart|bcdedit|vssadmin\\s+delete|cipher\\s+/w"
+  # Archivos con claves y tokens: ni leerlos ni tocarlos por comando (un texto de una web podría pedirlo: inyección).
+  - "(^|[\\s\\\\/'\"])\\.env\\b|\\.ssh\\b|\\bid_(rsa|ed25519|ecdsa)\\b|client_secret\\w*\\.json|google_token\\.json|\\.git-credentials|\\.netrc\\b|\\.(pem|pfx|p12)\\b"
+  - "data[\\\\/]+navegador\\b|\\bauth\\.json\\b|\\.credentials\\.json|\\bLogin Data\\b"
+  # Las variables de entorno llevan las claves del .env. $env:LOCALAPPDATA y parecidas sí se usan.
+  - "(?<!\\$)(?<!\\$\\{)\\benv:|\\benv:\\w*(KEY|TOKEN|SECRET|PASS)"
+
+preguntar:
+  # Borrar, mover, matar procesos, apagar
+  - "Remove-Item|\\brm\\b|\\bdel\\b|\\brmdir\\b|\\brd\\b|Move-Item|Rename-Item|Clear-Content"
+  - "Stop-Process|taskkill|shutdown|Restart-Computer|Stop-Computer|Stop-Service"
+  # Escribir archivos o configuración
+  - "Set-Content|Add-Content|Out-File|>|Set-ItemProperty|New-ItemProperty|reg\\s+(add|delete)|netsh|Set-ExecutionPolicy"
+  # Ejecutar código arbitrario o bajar cosas de internet
+  - "Invoke-Expression|\\biex\\b|-EncodedCommand|Start-Process|Invoke-WebRequest|Invoke-RestMethod|\\bcurl\\b|\\bwget\\b|\\$\\(|ForEach-Object|%\\s*\\{"
+  # Métodos o asignaciones que cambian cosas sobre el resultado de un Get-*: (Get-Process x).Kill(), (Get-Item x).Delete(),
+  # (Get-Item x).Attributes = 'Hidden'. Empiezan con "(Get-" y la regla de lectura de abajo los dejaba pasar sin preguntar.
+  - "\\.\\s*(Delete|Kill|Stop|Terminate|Remove\\w*|Move\\w*|Copy\\w*|Create\\w*|Close\\w*|Start|Dispose|Save|Write\\w*|Set\\w*|Rename\\w*|Clear|Invoke\\w*)\\s*\\("
+  - "\\)\\s*\\.\\s*\\w+\\s*=(?!=)"
+  # Lo que ejecuta otra cosa dentro de un comando que parece de lectura: (calc.exe), { calc.exe }, [tipo]::Metodo(), `
+  # Después de ( o { solo va una variable, un texto, un número, un Get- o un cmdlet de lectura.
+  - "::|`"
+  - "(\\(|(?<!\\$)\\{)\\s*(?![\\s(){}$'\"]|-not\\b|!|\\d+(\\.\\d+)?(?![\\w.])|x86\\)|Get-|(Select-Object|Sort-Object|Where-Object|Measure-Object|Select-String|Test-Path|Resolve-Path)\\b)"
+  - "\\$[\\w.:]+\\s*[-+*/]?=(?!=)"
+  # Otro equipo de la red (le manda tus credenciales de Windows) y el portapapeles (puede tener una contraseña)
+  - "(^|[\\s'\"=(,])(\\\\\\\\|//)[^\\s\\\\/]"
+  - "Get-Clipboard|Get-Credential"
+
+vigilar:
+  - "^\\s*New-Item\\s+.*-ItemType\\s+Directory"
+
+seguro:
+  # Convención de PowerShell: los cmdlets Get- solo leen.
+  - "^[\\s(]*Get-"
+  - "^[\\s(]*(Select-Object|Sort-Object|Where-Object|Format-Table|Format-List|Measure-Object|Out-String|Select-String|ConvertTo-Json|Test-Path|Resolve-Path|Write-Output|echo|dir|ls|pwd|whoami|hostname)\\b"
+  # CLI-Anything: ver la ayuda y buscar en el hub no cambia nada (usar un CLI sí pregunta)
+  - "^\\s*cli-anything-[\\w-]+(\\s+[\\w-]+)*\\s+(--help|-h)\\s*$"
+  - "^\\s*cli-anything-hub\\s+(search|list|info)\\b"

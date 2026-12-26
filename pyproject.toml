@@ -1,0 +1,12 @@
+[project]
+name = "axiom"
+version = "2.0.0"
+requires-python = ">=3.11"
+dependencies = [
+    "kokoro-onnx>=0.6.1",
+    "openwakeword>=0.6.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

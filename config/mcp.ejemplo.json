@@ -1,0 +1,30 @@
+{
+  "mcpServers": {
+    "youtube_music": {
+      "command": "C:/ruta/a/axiom/.venv/Scripts/python.exe",
+      "args": [
+        "C:/ruta/a/axiom/servidores_mcp/youtube_music.py"
+      ]
+    },
+    "trading": {
+      "command": "C:/ruta/a/axiom/.venv/Scripts/python.exe",
+      "args": [
+        "C:/ruta/a/axiom/servidores_mcp/trading.py"
+      ]
+    },
+    "telefono": {
+      "command": "C:/ruta/a/axiom/.venv/Scripts/python.exe",
+      "args": [
+        "C:/ruta/a/axiom/servidores_mcp/telefono.py"
+      ]
+    },
+    "codegraph": {
+      "command": "codegraph",
+      "args": [
+        "serve",
+        "--mcp",
+        "--no-telemetry"
+      ]
+    }
+  }
+}

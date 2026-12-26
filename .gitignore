@@ -1,0 +1,19 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+logs/
+data/
+config/ajustes.yaml
+
+# credenciales de Google (OAuth): nunca al repositorio
+client_secret*.json
+config/google_client_secret.json
+.venv-voz/
+
+# índice local de codegraph
+.codegraph/
+config/*.bak*
+*.jks
+*.keystore

@@ -1,0 +1,356 @@
+# Configuración de AXIOM 2: valores por defecto. Lo más cómodo es cambiarlos en
+# el HUD (botón de engranaje o bandeja > Configuración): eso se guarda en
+# config/ajustes.yaml, que manda sobre este archivo. Borrar ajustes.yaml vuelve aquí.
+
+# Cerebro al arrancar: local | gemini | claude
+# En vivo: di "Axi, modo local" (o "usa claude", "cámbiate a gemini"),
+# o escribe /cerebro local.
+cerebro: claude
+
+# Qué hace AXIOM antes de una acción que cambia algo (borrar, escribir, comandos, clics, enviar correo):
+#   consulta    = te pregunta por voz o con la tarjeta ámbar (recomendado)
+#   automatico  = lo hace sin preguntar
+#   restringido = nunca lo hace (solo mira, lee, abre y busca)
+# Lo peligroso de verdad (formatear discos, tocar el arranque) queda bloqueado en todos los modos.
+permisos: consulta
+
+# Si el cerebro activo falla (sin internet, sin cuota, servidor caído), se
+# prueba el siguiente de esta lista. El local va último: nunca te quedas sin respuesta.
+respaldo: [gemini, local]
+
+cerebros:
+  local:
+    tipo: openai
+    # Servidor propio de AXIOM (puerto 8090) para no chocar con Qwen4.ps1 / llama-start.ps1 (8080) ni con el maestro (8082).
+    base_url: http://127.0.0.1:8090/v1
+    # 2026-12-21: Qwen4-35B-A3B NVFP4 en Basalt (~13 GB VRAM + 6 GB RAM, carga en ~75 s, 120-170 tok/s).
+    # "qwen4" = --alias de abajo y sección de config/llama-axiom.ini (la versión GGUF, por si vuelves a llama.cpp).
+    modelo: qwen4
+    prompt_extra: prompts/modo_local.md
+    plugins: [sistema, archivos, calculo]  # pocas herramientas = mejores decisiones (+ núcleo: tareas y recordar)
+    max_tokens: 1024                  # un modelo chico puede entrar en bucle repitiendo palabras: tope duro
+    extra_body:
+      chat_template_kwargs: {enable_thinking: false}   # sin "pensar": responde rápido para voz
+      repeat_penalty: 1.1                              # frena los bucles de repetición
+      temperature: 0.4                                 # más estable al decidir qué herramienta usar
+    # Se apaga solo tras gpu.liberar_tras_s sin pedidos (regla de la VRAM, más abajo); el chat sigue: el historial vive
+    # en AXIOM. Al volver a usarlo se levanta solo (~20 s con el modelo en caché).
+    # Si no responde, AXIOM levanta Basalt con este comando. --health-loading 503: si no, /health dice 200 mientras carga.
+    # Para volver a llama.cpp: b13171/llama-server.exe --models-preset config/llama-axiom.ini --models-max 1 --port 8090
+    arranque:
+      - D:/basalt/basalt-v0.8.0-windows-x64/bin/basalt.exe
+      - serve
+      - D:/basalt/models/Qwen4-35B-A3B-NVFP4.basalt
+      - --alias
+      - qwen4
+      - --kv
+      - int8
+      - --max-context
+      - "32768"
+      - --ple-io
+      - direct
+      - --health-loading
+      - "503"
+      - --host
+      - 127.0.0.1
+      - --port
+      - "8090"
+
+  gemini:
+    tipo: openai
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+    clave_env: GEMINI_API_KEY
+    modelo: gemini-3.1-flash-lite     # rápido (1-2 s) y con más cuota gratis
+    # Si el elegido se queda sin cuota (429) o Google está saturado (503), prueba estos en orden antes de
+    # pasar al cerebro de respaldo. gemini-3-flash-preview gratis = 5 pedidos/min (visto 2026-10-15).
+    # Medido 2026-10-29 (pedido real de AXIOM, 3 rondas): 3.1-flash-lite 1,6-2,2 s a la primera palabra;
+    # 3-flash-preview 2,2-3,3 s; 3.5-flash-lite 16-23 s; 3.5-flash 503 o 2-17 s; los 2.5 ya no existen.
+    modelo_respaldo: [gemini-3-flash-preview, gemini-3.5-flash-lite]
+    # Si el modelo no dice nada en estos segundos, se lanza también el siguiente y gana el primero que hable.
+    primer_token_s: 4
+    # Pedido 2026-10-30: cada modelo se intenta estas veces (saturado, caído, 400 suelto o sin red; sin cuota pasa
+    # directo al siguiente) y, tras los de arriba, todos los demás modelos de cerebro que tu clave ve en la API (lista
+    # de Configuración > Cerebros, se renueva sola cada día). Solo cuando ninguno pudo responde el cerebro de respaldo.
+    intentos_por_modelo: 2
+    todos_los_modelos: true
+    prompt_extra: prompts/modo_gemini.md
+
+  claude:
+    tipo: claude                      # Claude Code vía Agent SDK, con tu login de Claude Code
+    modelo: sonnet                    # alias: sonnet | opus | haiku, o un id completo
+    prompt_extra: prompts/modo_claude.md
+    directorio: ""                    # carpeta de trabajo de Claude (vacío = tu carpeta de usuario)
+    max_turnos: 30
+
+# "*" = todos los de plugins/. O una lista: [sistema, archivos]
+plugins: "*"
+
+# Revisor de acciones (patrón de ChatGPT Dots y Meta Muse, axiom/revisor.py): antes de algo que cambia cosas, revisa la
+# acción contra lo que pediste. Reglas fijas siempre (claves, pagos, borrar carpetas sin pedirlo); el modelo revisor
+# solo en modo automático o con pedidos de Telegram y rutinas: Gemma local si está encendida, si no este modelo.
+revisor:
+  activo: true
+  modelo: gemini-3.1-flash-lite
+
+# Rutinas «cuando pase X, haz Y» (axiom/rutinas.py): se crean pidiéndolas («cuando llegue un PDF a descargas,
+# resúmelo»). Las de tipo webhook escuchan en 127.0.0.1 (solo este PC) en este puerto. Con pasos fijos y en borrador
+# hasta activarlas: «arma una automatización: cada vez que…» (probar_rutina simula sin ejecutar).
+rutinas:
+  puerto: 8776                            # 8766 y 8767 los usa WSL (wslrelay) en este PC
+
+# Lo de Hermes Agent (github.com/NousResearch/hermes-agent): habilidades en skills/ (las de Hermes en skills/hermes),
+# AXIOM aprende habilidades nuevas tras un pedido de varios pasos (skills/aprendidas), subagentes en paralelo
+# (delegar_tareas) y plugins generales de Hermes en plugins_hermes/<nombre>/ (plugin.yaml + register(ctx)).
+habilidades:
+  aprender:
+    activo: true
+    minimo_herramientas: 5                # desde cuántas herramientas bien usadas en un pedido se revisa si vale guardarlo
+delegacion:
+  cerebro: gemini                         # el de los subagentes: varios a la vez (el modelo local atiende de a uno)
+
+# Panel de solo lectura en el navegador («abre el panel»): latencias, acciones, encargos, rutinas, laboratorio, PC.
+panel:
+  puerto: 8777                            # si está ocupado, prueba los 9 siguientes
+
+# Guardián del PC (axiom/guardian.py): tendencias de la última hora/día; solo sugiere, nunca cierra nada solo.
+guardian:
+  disco_dias: 7                           # avisa si un disco se llena antes de tantos días al ritmo actual
+  fuga_gb: 1.0                            # un programa que crece tanto en 30 min sin bajar: posible fuga de memoria
+  ram_pct: 90                             # sostenida 5 min
+  cpu_pct: 90                             # sostenida 10 min
+  temperatura_gpu: 85                     # sostenida 3 min
+
+# Nivel de riesgo por servidor MCP de config/mcp.json (por defecto: preguntar)
+mcp_riesgo:
+  codegraph: seguro                       # codegraph (mapa del código, solo lee): preguntas sobre el código de AXIOM
+  youtube_music: vigilar                  # servidores_mcp/youtube_music.py: controla Aeri (YouTube Music)
+  trading: seguro                         # servidores_mcp/trading.py: solo LEE tu app de trading (nunca opera)
+  telefono:                               # servidores_mcp/telefono.py: tu celular por NectarLink (un nivel por herramienta)
+    "*": preguntar                        # responder notificaciones, enviar_sms, llamar: hablan por ti con otra gente
+    abrir_panel: seguro
+    notificaciones: seguro
+    mensajes: seguro
+    llamadas: seguro
+    contactos: seguro
+    fotos: seguro
+    pantalla: seguro
+    estado: seguro
+    sonar: vigilar
+    mandar_al_celu: vigilar
+    emparejar: vigilar
+
+# Tu celular por NectarLink (axiom/telefono.py): «abre el panel del celu» abre la app de Windows; el servidor MCP
+# «telefono» usa el enlace «AXIOM» (el CLI de ~/Repos/nectarlink, emparejado aparte: «empareja el celu»).
+telefono:
+  # cli: C:/ruta/a/nectarlink/target/release/nectarlink.exe   # sin esto se busca en ~/Repos/nectarlink
+  nombre: AXIOM                           # cómo aparece AXIOM en la app NectarLink del celu
+  dispositivo: ""                         # vacío = el primer celular emparejado con AXIOM
+
+# Tu app de trading (centro de control en WSL): la lee el servidor MCP «trading» (axiom/trading.py).
+trading:
+  url: http://127.0.0.1:8765
+
+# Portales que AXIOM lee cuando pides noticias (por su RSS, axiom/noticias.py). Se cambian pidiéndoselo:
+# «agrega xataka.com a mis portales», «quita Gizmodo».
+noticias:
+  portales:
+  - https://hipertextual.com/
+  - https://es.gizmodo.com/
+
+# Bienvenida al iniciar sesión (axiom/bienvenida.py): saludo corto con el resumen del día y el widget de cada cosa.
+# Se cambia pidiéndoselo: «en la bienvenida quita el mercado», «al iniciar abre Spotify», «trátame de jefe».
+bienvenida:
+  activa: true
+  trato: jefe
+  partes: [clima, noticias, mercado, correo, calendario]
+  abrir: []                               # apps que abre al empezar (el nombre como en el menú Inicio)
+  ventanas: true                          # abrir el widget de cada parte
+
+# Ajustes que leen los plugins (se pasan como variables de entorno; .env tiene prioridad)
+ajustes_plugins:
+  AXIOM_VISION_MODELO: gemini-3.1-flash-lite      # ubica botones en 1,3 s (medido); para local: un modelo con mmproj
+  AXIOM_VISION_URL: https://generativelanguage.googleapis.com/v1beta/openai/
+  AXIOM_NAVEGADOR_MODELO: gemini-3.1-flash-lite   # el que maneja Chrome en "navegar"
+  AXIOM_NAVEGADOR_OCULTO: "0"                     # 1 = Chrome invisible
+
+hud:
+  orbe: particulas                        # particulas | clasico (la esfera de vidrio de antes)
+  widgets: true                           # tarjeta de información junto al orbe
+  ciudad: Santiago                        # para el clima
+  # Botones rápidos sobre el cuadro de escribir del chat. Disponibles: captura, silenciar, musica, anterior,
+  # siguiente, modos, bloquear, respaldar. Cada uno llama una herramienta, por el Centinela, sin pasar por el cerebro.
+  acciones: [captura, silenciar, musica, modos, bloquear]
+  particulas: 600                        # medido en el i5-12400: 600 = 1,6 ms por cuadro (<1 % del CPU)
+  ventanas_por_contexto: true             # si preguntas por un tema (clima, agenda, correo, PC…), su ventana aparece
+  atajo_escuchar: ctrl+space              # escuchar sin aplaudir; solo con el orbe a la vista (vacío = sin atajo). F9 sigue igual
+  atajo_leer: ctrl+alt+l                  # lee en voz alta lo que tengas seleccionado en cualquier programa (otra vez = callar)
+  atajo_dictar: ctrl+alt+d                # dictado: lo que digas se escribe donde está el cursor (Word, VS Code, WhatsApp…)
+  reacciones: true                        # el orbe se mueve según el modo (Axi/AXIOM) y reacciona al tono
+  intensidad_reacciones: 6                # 0 apagadas … 6 sutil … 10 notoria; en modo AXIOM van a la mitad
+  # Rendimiento (Configuración > General > Rendimiento muestra cuánto cuesta cada fuente).
+  pausar_en_ahorro: true                  # con ahorro de batería o el plan «Economizador», nada se lee solo: solo lo que preguntas
+  fuentes_apagadas: []                    # nunca leer: pc, internet, musica, clima, noticias, indicadores
+  # Modo gamer («Axi, voy a jugar»): apps de fondo que se cierran mientras juegas y se vuelven a abrir al terminar.
+  cerrar_en_juego: [OneDrive.exe, PhoneExperienceHost.exe, Widgets.exe, GoogleDriveFS.exe, Dropbox.exe]
+
+# Todo lo que AXIOM guarda para ti, en una sola carpeta (ver LÉEME.txt adentro):
+#   Capturas · Telegram/Recibidos · Telegram/Enviados · Cámara · Reuniones · Respaldos
+carpetas:
+  raiz: ~/Documents/AXIOM
+  telegram_enviados_dias: 7               # la copia de lo que AXIOM te mandó al celular se borra sola
+  camara_dias: 7                          # las fotos que miró AXIOM con la cámara se borran solas
+
+portapapeles:
+  historial: true                        # recuerda tus últimas 25 copias (solo en memoria; no entra lo de gestores de contraseñas)
+
+memoria:
+  # boveda: C:/ruta/a/tu/boveda          # tu bóveda de Obsidian (sin esto: la carpeta que contiene a AXIOM)
+  carpeta: AXIOM                          # aquí escribe AXIOM: diario/ y notas/
+  diario: true                            # cada conversación queda en AXIOM/diario/AAAA-MM-DD.md
+
+voz:
+  microfono: null                     # null = el de Windows; o el nombre (o parte) del micrófono
+  palmadas:                           # calibrar con: .venv\Scripts\python tools\calibrar_palmadas.py
+    pico_min: 0.25
+    sobre_ruido: 6.0
+    agudos_min: 0.3
+    intervalo_max: 0.7
+  grabacion:
+    espera_max: 5                     # segundos para empezar a hablar tras las palmadas
+    silencio_fin: 1.5                 # silencio que cierra el pedido (0,9 cortaba al pensar entre palabras)
+    duracion_max: 30
+    vad: 2                            # 0 permisivo .. 3 estricto
+  palabra:                            # «AXIOM» despierta sin aplaudir (openWakeWord, local). Se entrena con
+    activa: true                      # tools\palabra_activacion.py; sin modelo entrenado quedan solo las palmadas
+    modelo: data/palabra/axiom.npz
+    umbral: 0                         # 0 = el que eligió el entrenamiento; más alto = menos falsas alarmas
+    sobre_ambiente: 2.5               # tu «AXIOM» debe sonar tantas veces más fuerte que el fondo (música, videos); 0 = sin filtro
+  voz_id:                             # huella de voz (axiom/voz/huella.py, de OpenUltron): «aprende mi voz» y AXIOM ignora
+    activo: true                      # la tele y otras voces. Sin huella aprendida no hace nada. Local, en la CPU.
+    umbral: 0.25                      # con logs/audio: tu voz 0,38-0,68; la tele 0,19-0,34 (se separan poco: mejor dejar
+                                      # pasar la tele que ignorarte a ti). Más alto = más estricto
+  guardar_audio: true                # cada pedido grabado queda en logs/audio/ (los últimos 30) para afinar la transcripción
+  stt:                                # medido: turbo en GPU 0,3 s y ~12 % de error; small en CPU 3 s y ~19 %
+    # local = Whisper en tu GPU (privado). gemini = Google transcribe: con audífonos Bluetooth (audio de
+    # teléfono) erró 5 % de palabras vs 17 % de Whisper, pero tarda ~2 s y la voz sale del PC.
+    # local-corregido = Whisper + Gemma (llama-server local) corrige el texto. gemma-audio = Gemma escucha el audio (Transformers).
+    motor: local
+    modelo_gemini: gemini-3.1-flash-lite  # con motor gemini; flash-lite = el más rápido y con más cuota gratis
+    modelo_gemma_audio: google/gemma-4-E2B-it  # con motor gemma-audio: E2B (~10 GB VRAM) | google/gemma-4-E4B-it
+    modelo_correccion: qwen4          # con motor local-corregido: el modelo del cerebro local; su servidor debe estar encendido
+    modelo: large-v3-turbo            # small | medium | large-v3-turbo
+    dispositivo: cuda                 # cuda (~1,2 GB de VRAM) | cpu; si la GPU falla, cae solo a small en CPU
+    computo: int8_float16             # cuda: int8_float16 | float16 ; cpu: int8
+    fijo: true                        # excepción a la regla de la VRAM (2026-12-21): Whisper queda cargado (~1,2 GB).
+                                      # Recargarlo tardaba 9-28 s por pedido; transcribir tarda 0,6 s. ComfyUI lo suelta igual
+
+habla:
+  activa: true
+  # Motor de voz. Medido 2026-10-30 (RTX 5060 Ti, frases típicas): edge 1-3 s por frase (todo es red);
+  # kokoro 0,15-0,23 s en la GPU (0,7 GB; por la CPU ~0,5 s por segundo de audio mientras carga o con ComfyUI);
+  # qwen (faster-qwen3-tts) 1,2 s por frase típica, clona una voz (2,8 GB). El Qwen-TTS oficial daba 10-25 s: se sacó.
+  # Pedido 2026-10-30: qwen primero; si falla, Kokoro (en la GPU y si no por la CPU); recién después Edge (online).
+  motor: qwen                         # qwen | kokoro | edge ; al final de todo, la voz de Windows
+  voz_edge: es-CL-CatalinaNeural      # o es-CL-LorenzoNeural; sin internet usa la voz de Windows
+  voz_kokoro: em_alex                 # em_alex (hombre) | ef_dora (mujer) | em_santa
+  qwen_referencia: data/voz/referencia.wav  # la voz que clona Qwen (5-15 s limpios + su texto en referencia.txt)
+  velocidad_pct: 0                    # -50 a 100: más alto = más rápido
+  tono_hz: 0                          # -50 a 50: más alto = más agudo
+  volumen_pct: 0                      # -50 a 50
+
+# REGLA DE LA VRAM (pedido 2026-10-30, axiom/vram.py; vale para todo lo que se agregue): todo modelo que AXIOM carga
+# en la GPU —LLM, voz, oído, visión o generación de imágenes/video/audio— se libera al terminar de usarlo; nada queda
+# cargado en reposo. «Terminar» = este plazo sin usarlo (seguir conversando sin recargar 10-40 s); 0 = al instante.
+# ComfyUI suelta sus modelos (/free) al terminar cada trabajo de AXIOM.
+gpu:
+  liberar_tras_s: 60
+
+# Cámaras (pedido 2026-10-30). La cámara web se encuentra sola (DirectShow); «¿qué ves en la cámara?» la mira.
+camaras:
+  vision: minicpm                     # minicpm (en tu GPU: la imagen no sale del PC) | gemini
+  minicpm:                            # MiniCPM-o 4.5 de OpenBMB (9B, Qwen3-8B) en un llama-server propio
+    servidor: D:/llama.cpp/bin/llama-b13171-bin-win-cuda-13.5-x64/llama-server.exe  # el cerebro local ya no es llama.cpp
+    modelo: D:/llama.cpp/minicpm-o-4.5/MiniCPM-o-4_5-Q5_K_M.gguf
+    mmproj: D:/llama.cpp/minicpm-o-4.5/MiniCPM-o-4_5-vision-F16.gguf
+    puerto: 8091                      # ~6,5 GB de VRAM: se suelta por la regla de la VRAM (gpu.liberar_tras_s)
+  # Cámaras IP: nombre -> dirección (RTSP o HTTP/MJPEG). Ponlas en config/ajustes.yaml (no va a git: lleva la clave):
+  #   camaras:
+  #     ip:
+  #       patio: rtsp://usuario:clave@192.168.1.50:554/stream1
+  # y pregunta «¿qué ves en la cámara del patio?».
+  ip: {}
+
+# Música: «pon música» abre esta app y le da play; «para la música», «sigue», «siguiente», «¿qué está sonando?»
+# se resuelven al tiro con el control multimedia de Windows (sabe si algo suena: pausar no vuelve a poner play).
+musica:
+  app: ""                                 # ruta del .exe de tu app de música (vacío = ninguna)
+
+# Personalidad: Axi = relajado (recreación, navegar, charlar); AXIOM = enfocado (trabajo, concentración).
+# Cambia al llamarlo «Axi, …» o «AXIOM, …», con «modo Axi» / «modo AXIOM», o en Configuración > Personalidad.
+# El humor se mueve por voz: «más humor», «menos bromas», «sin bromas», «humor en 8». Frases propias: config/frases.yaml.
+personalidad:
+  modo: axi
+  humor_axi: 7                        # 0 sin bromas … 10 muy bromista
+  humor_axiom: 2
+  voz_axi: {velocidad_pct: 6, tono_hz: 3}     # se suma a habla.velocidad_pct y habla.tono_hz
+  voz_axiom: {velocidad_pct: 0, tono_hz: -2}
+  saludo_manana: true                 # la primera vez que usas el PC entre las 5 y las 12
+  pausa_cada_min: 120                 # minutos de uso seguido antes de proponer un break (0 = nunca)
+
+# Claude Code (axiom/claude_code.py): AXIOM ve tus sesiones por sus ganchos, te avisa cuando terminan, piden permiso o
+# se detienen por un error, y les escribe lo que le pidas («dile a Claude que…», /claude en Telegram).
+# Instalar los ganchos una vez: python -m axiom.claude_code instalar (valen para las sesiones que abras después).
+claude_code:
+  avisar: auto          # auto = por Telegram si el pedido llegó por Telegram, con el modo centinela, o si llevas
+                        #        ausente_min sin tocar teclado ni mouse (si estás al frente: burbuja del HUD) · siempre · nunca
+  ausente_min: 3
+  largo_respuesta: 1500 # cuánto de la respuesta de Claude va en el aviso (lo pedido desde Telegram va hasta 3500)
+  carpeta_nueva: ''      # dónde abre las sesiones nuevas («abre Claude Code», /nueva); vacío = Documentos/AXIOM/Encargos
+  argumentos: []        # se agregan al abrir una sesión, por ejemplo [--model, sonnet]
+  proyectos: [~/Desktop, ~/Documents]  # dónde buscar «abre Claude Code en ventas» (2 niveles)
+
+# Lo que AXIOM te manda solo por Telegram (Claude Code, modo centinela): captura de pantalla + frase de AXIOM + detalle.
+avisos:
+  capturas: true        # una captura de cómo va todo en cada aviso (con el PC bloqueado llega solo el texto)
+  captura_cada_s: 15    # no más de una captura cada tanto (si terminan 10 descargas juntas, va una sola foto)
+
+# Modo centinela (axiom/vigia.py): «me voy» / «modo centinela», /centinela en Telegram o bandeja > Modo centinela.
+modo_centinela:
+  panel_s: 30           # cada cuánto se actualiza el panel en Telegram (se edita, no suena)
+  resumen_min: 0        # >0: además, un panel nuevo (que suena) cada tantos minutos
+  descargas: [~/Downloads]
+  explorador: true      # copias y movimientos del Explorador («58% completado»)
+  steam: true
+  comfyui: true         # cola y lo que termina, con la imagen generada
+  pc: true              # CPU, RAM, GPU; alerta de temperatura y disco
+  temperatura_gpu: 85
+  disco_minimo_gb: 5
+  quieta_s: 60          # /vigilar <carpeta>: tantos segundos sin cambios = terminó
+
+# ComfyUI (plugins/comfyui + axiom/gpu_comfy.py): «imagen con qwen: …», foto + «edita con flux: …», «video con ltx: …»,
+# foto + «video con minimax: …», /flujos. Tu texto va tal cual. Mientras ComfyUI está abierto AXIOM no usa el modelo
+# local; después de cada trabajo ComfyUI suelta la VRAM y la RAM.
+comfyui:
+  cerrar_tras_min: 5    # si lo abrió AXIOM, lo cierra tras tantos minutos sin trabajo (0 = nunca)
+  por_defecto:          # qué flujo usar al nombrar solo el modelo ("" = sin nombrar ninguno). Qwen = siempre el UNCENSORED.
+    crear:              # los de AXIOM los arma tools/armar_flujos_comfy.py desde tus flujos de ComfyUI
+      "": z_image_turbo
+      zimage: z_image_turbo
+      qwen: qwen_imagen
+      flux: flux_imagen
+    editar:
+      "": flux_editar
+      flux: flux_editar
+      qwen: qwen_editar
+      zimage: detalle_zimage_turbo_medio
+    video:
+      "": ltx_video
+      ltx: ltx_video
+      minimax: minimax_video
+    video_imagen:
+      "": ltx_video_imagen
+      ltx: ltx_video_imagen
+      minimax: minimax_video_imagen
+    audio:              # música o audio desde tu texto (ACE-Step 1.5 turbo)
+      "": ace_audio
+      ace: ace_audio
